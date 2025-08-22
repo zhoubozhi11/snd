@@ -1,0 +1,48 @@
+package ai.robotcloud.virtualization.bootstrap;
+
+import ai.robotcloud.virtualization.domain.*;
+import ai.robotcloud.virtualization.repo.VirtualResourceRepo;
+import ai.robotcloud.virtualization.service.VirtualizationService;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.stereotype.Component;
+
+import java.util.Map;
+
+@Component
+public class VirtInit implements CommandLineRunner {
+    private final VirtualizationService svc;
+    private final VirtualResourceRepo repo;
+
+    public VirtInit(VirtualizationService svc, VirtualResourceRepo repo) {
+        this.svc = svc; this.repo = repo;
+    }
+
+    @Override
+    public void run(String... args) {
+        if (repo.count() > 0) return;
+
+        var r1 = svc.create(new ai.robotcloud.virtualization.web.dto.ResourceDtos.CreateReq(
+                "VR-COMPUTE-01","Edge GPU A100", ResourceType.COMPUTE, "CN-HZ","A1",
+                Map.of("vendor","NVIDIA","memGB",40)));
+        svc.addCapability(r1.getId(), CapabilityKind.INFERENCE, "TensorRT-LLM", "8.6", Map.of("precision","FP16"));
+        svc.bind(r1.getId(), ProtocolType.http, "http://edge-a100.local/infer", Map.of("auth","token-abcd"));
+
+        var r2 = svc.create(new ai.robotcloud.virtualization.web.dto.ResourceDtos.CreateReq(
+                "VR-MOTION-01","AGV-Chassis-01", ResourceType.MOTION, "CN-HZ","WH-01",
+                Map.of("maxSpeed","1.5mps","wheelbase","0.6m")));
+        svc.addCapability(r2.getId(), CapabilityKind.PATH_FOLLOW, "Nav2.PathFollow", "1.0", Map.of("tolerance","0.1m"));
+        svc.bind(r2.getId(), ProtocolType.ros2, "ws://agv-01.local/ros2", Map.of("topicCmd","/cmd_vel"));
+
+        var r3 = svc.create(new ai.robotcloud.virtualization.web.dto.ResourceDtos.CreateReq(
+                "VR-PERCEP-01","LIDAR-Front", ResourceType.PERCEPTION, "CN-HZ","WH-01",
+                Map.of("fov","270","rateHz",10)));
+        svc.addCapability(r3.getId(), CapabilityKind.LIDAR_SCAN, "Lidar.Scan", "v2", Map.of("range","30m"));
+        svc.bind(r3.getId(), ProtocolType.tcp, "192.168.10.55:2112", Map.of("payload","STARTSCAN"));
+
+        var r4 = svc.create(new ai.robotcloud.virtualization.web.dto.ResourceDtos.CreateReq(
+                "VR-IO-01","PLC-IO-21", ResourceType.IO, "CN-HZ","LINE-3",
+                Map.of("vendor","Siemens")));
+        svc.addCapability(r4.getId(), CapabilityKind.DIGITAL_IO, "PLC.DIO", "1.0", Map.of("channels",16));
+        svc.bind(r4.getId(), ProtocolType.modbus, "192.168.20.11:502", Map.of("unitId",1));
+    }
+}

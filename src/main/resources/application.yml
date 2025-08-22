@@ -1,0 +1,13 @@
+server:
+  port: 8080
+
+spring:
+  web:
+    resources:
+      static-locations: classpath:/static/
+
+volcengine:
+  volc:
+      api-url: "https://ark.cn-beijing.volces.com/api/v3/chat/completions"
+      api-key: "7ea7be4c-9609-48d0-bd26-173b4f227acf"
+      model: "ep-20250820093717-nbbqh"
